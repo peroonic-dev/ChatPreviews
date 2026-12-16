@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "chatpreviews",
+	"version": "${version}",
+	"name": "ChatPreviews",
+	"icon": "assets/chatpreviews/icon.png",
+	"description": "Preview YouTube, Twitch, Kick, Medal, Imgur, Giphy, Tenor & Spotify links directly inside Minecraft's vanilla confirmation screen.",
+	"authors": ["peroonic", "WRLD Client"],
+	"contact": {
+		"homepage": "https://wrldclient.roonicstudios.de"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.wrld.chatpreviews.ChatPreviewsMod"],
+		"modmenu": ["dev.wrld.chatpreviews.ModMenuEntry"]
+	},
+	"mixins": [
+		{ "config": "chatpreviews.client.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "${mc_range}",
+		"java": ">=25"
+	}
+}

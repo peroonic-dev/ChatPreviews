@@ -1,0 +1,48 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		"chatpreviews" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+repositories {
+	maven { url = "https://api.modrinth.com/maven" }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	clientCompileOnly "maven.modrinth:modmenu:Gu63yAGP"
+}
+
+processResources {
+	def mcRange = project.findProperty("mc_range") ?: "~${project.minecraft_version}"
+	inputs.property "version", project.version
+	inputs.property "mc_range", mcRange
+	filesMatching("fabric.mod.json") {
+		expand "version": inputs.properties.version, "mc_range": inputs.properties.mc_range
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

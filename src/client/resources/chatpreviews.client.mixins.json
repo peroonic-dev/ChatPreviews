@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "dev.wrld.chatpreviews.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatLinkMixin",
+		"ChatInputAttachmentsMixin",
+		"ConfirmLinkPreviewMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
