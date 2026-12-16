@@ -1,5 +1,6 @@
 package dev.wrld.chatpreviews.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.wrld.chatpreviews.ChatPreviews;
 import dev.wrld.chatpreviews.ChatPreviewsConfig;
 import dev.wrld.chatpreviews.GifDecoder;
@@ -185,7 +186,7 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void cp$onClick(MouseButtonEvent event, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
-		if (event.button() != 0) return;
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return;
 		double mx = event.x(), my = event.y();
 
 		if (cp$lightbox != null) {
@@ -251,7 +252,7 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
 	private void cp$onKey(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (cp$lightbox != null && event.key() == 256) {
+		if (cp$lightbox != null && event.key() == InputConstants.KEY_ESCAPE) {
 			cp$lightbox = null;
 			cp$lightboxUrl = null;
 			cir.setReturnValue(true);

@@ -1,5 +1,6 @@
 package dev.wrld.chatpreviews.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.wrld.chatpreviews.ChatPreviews;
 import dev.wrld.chatpreviews.ChatPreviewsConfig;
 import dev.wrld.chatpreviews.GifDecoder;
@@ -115,10 +116,28 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 		g.outline(x + 4, y + 4, bw, 13, 0xCC000000 | (st.platform.accent & 0xFFFFFF));
 		g.text(this.font, badge, x + 8, y + 7, 0xFFFFFFFF);
 
-		// Hover-Overlay mit Play-/Zoom-Symbol
-		if (hover && !chatpreviews$zoomed) {
+		// Fullscreen/Zoom button top-right
+		int zbw = 16, zbh = 13;
+		int zbx = x + pw - zbw - 4, zby = y + 4;
+		boolean zHov = !chatpreviews$zoomed && mx >= zbx && mx < zbx + zbw && my >= zby && my < zby + zbh;
+		g.fill(zbx, zby, zbx + zbw, zby + zbh, zHov ? (0xEE000000 | (st.platform.accent & 0xFFFFFF)) : 0xCC101014);
+		g.outline(zbx, zby, zbw, zbh, 0xCC000000 | (st.platform.accent & 0xFFFFFF));
+		g.centeredText(this.font, "⛶", zbx + zbw / 2, zby + 3, 0xFFFFFFFF);
+
+		// Always-visible YouTube-style Play button for video/audio, or hover zoom badge for images
+		if (!chatpreviews$zoomed && (st.platform.isVideo || st.platform.isAudio)) {
+			int pW = 36, pH = 24;
+			int pX = x + (pw - pW) / 2;
+			int pY = y + (mediaH - pH) / 2;
+			boolean pHov = mx >= pX && mx < pX + pW && my >= pY && my < pY + pH;
+			int playBg = pHov ? 0xFFFF1F1F : (hover ? 0xEECC1818 : 0xD8CC1818);
+			if (hover) g.fill(x, y, x + pw, y + mediaH, 0x33000000);
+			g.fill(pX, pY, pX + pW, pY + pH, playBg);
+			g.outline(pX, pY, pW, pH, pHov ? 0xFFFFFFFF : 0xAAFFFFFF);
+			g.centeredText(this.font, "▶", pX + pW / 2 + 1, pY + 8, 0xFFFFFFFF);
+		} else if (hover && !chatpreviews$zoomed) {
 			g.fill(x, y, x + pw, y + mediaH, 0x44000000);
-			String icon = (st.platform.isVideo || st.platform.isAudio) ? "▶ " + "Open in browser" : "⊕ " + "Zoom";
+			String icon = "⊕ Zoom";
 			int iw = this.font.width(icon) + 14;
 			int ix = x + (pw - iw) / 2;
 			int iy = y + (mediaH - 18) / 2;
@@ -138,34 +157,84 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 		}
 
 		if (chatpreviews$zoomed && tex != null) {
-			g.fill(0, 0, this.width, this.height, 0xD0000000);
+			g.fill(0, 0, this.width, this.height, 0xD8000000);
 			int maxW = this.width - 48;
-			int maxH = this.height - 56;
+			int maxH = this.height - 76;
 			double scale = Math.min((double) maxW / dm.width, (double) maxH / dm.height);
-			int dw = Math.max(1, (int) Math.round(dm.width * scale));
-			int dh = Math.max(1, (int) Math.round(dm.height * scale));
+			int dw = Math.max(120, (int) Math.round(dm.width * scale));
+			int dh = Math.max(80, (int) Math.round(dm.height * scale));
 			int dx = (this.width - dw) / 2;
-			int dy = (this.height - dh) / 2;
-			g.fill(dx - 3, dy - 3, dx + dw + 3, dy + dh + 3, 0xFF101014);
-			g.outline(dx - 3, dy - 3, dw + 6, dh + 6, 0xFF777777);
+			int dy = (this.height - dh) / 2 - 10;
+			int accent = 0xFF000000 | (st.platform.accent & 0xFFFFFF);
+			g.fill(dx - 3, dy - 3, dx + dw + 3, dy + dh + 26, 0xFF101016);
+			g.outline(dx - 3, dy - 3, dw + 6, dh + 29, accent);
 			g.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, 0f, 0f, dw, dh, dw, dh);
-			g.centeredText(this.font, "Click to close", this.width / 2, dy + dh + 8, 0xFFCCCCCC);
+			if (st.platform.isVideo || st.platform.isAudio) {
+				int pW = 46, pH = 30;
+				int pX = dx + (dw - pW) / 2, pY = dy + (dh - pH) / 2;
+				boolean pHov = mx >= pX && mx < pX + pW && my >= pY && my < pY + pH;
+				g.fill(pX, pY, pX + pW, pY + pH, pHov ? 0xFFFF1F1F : 0xDDCC1818);
+				g.outline(pX, pY, pW, pH, 0xFFFFFFFF);
+				g.centeredText(this.font, "▶", pX + pW / 2 + 1, pY + 11, 0xFFFFFFFF);
+			}
+			String cap = st.title.isEmpty() ? st.platform.label : st.title;
+			g.text(this.font, this.font.plainSubstrByWidth(cap, Math.max(40, dw - 104)), dx + 4, dy + dh + 9, 0xFFF2F2F8);
+			int obw = 94, obh = 16, obx = dx + dw - obw - 2, oby = dy + dh + 5;
+			boolean obHov = mx >= obx && mx < obx + obw && my >= oby && my < oby + obh;
+			g.fill(obx, oby, obx + obw, oby + obh, obHov ? accent : 0xFF282838);
+			g.outline(obx, oby, obw, obh, accent);
+			g.centeredText(this.font, "▶ Watch in Browser", obx + obw / 2, oby + 4, 0xFFFFFFFF);
+			g.centeredText(this.font, "Click outside or press ESC to close", this.width / 2, dy + dh + 32, 0xFFCCCCCC);
 		}
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		ChatPreviews.PreviewState st = chatpreviews$preview;
-		if (st != null && event.button() == 0) {
-			if (chatpreviews$zoomed) {
+		if (st != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			double mx = event.x(), my = event.y();
+			if (chatpreviews$zoomed && st.media != null && st.media.ready()) {
+				GifDecoder.DecodedMedia dm = st.media;
+				int maxW = this.width - 48, maxH = this.height - 76;
+				double scale = Math.min((double) maxW / dm.width, (double) maxH / dm.height);
+				int dw = Math.max(120, (int) Math.round(dm.width * scale));
+				int dh = Math.max(80, (int) Math.round(dm.height * scale));
+				int dx = (this.width - dw) / 2, dy = (this.height - dh) / 2 - 10;
+				int obw = 94, obh = 16, obx = dx + dw - obw - 2, oby = dy + dh + 5;
+				int pW = 46, pH = 30, pX = dx + (dw - pW) / 2, pY = dy + (dh - pH) / 2;
+				boolean hitOpen = (mx >= obx && mx < obx + obw && my >= oby && my < oby + obh)
+					|| ((st.platform.isVideo || st.platform.isAudio) && mx >= pX && mx < pX + pW && my >= pY && my < pY + pH);
+				if (hitOpen) {
+					this.callback.accept(true);
+					return true;
+				}
 				chatpreviews$zoomed = false;
 				return true;
 			}
-			double mx = event.x(), my = event.y();
 			if (mx >= chatpreviews$cardX && mx < chatpreviews$cardX + chatpreviews$cardW
 					&& my >= chatpreviews$cardY && my < chatpreviews$cardY + chatpreviews$cardH) {
+				int zbw = 16, zbh = 13;
+				int zbx = chatpreviews$cardX + chatpreviews$cardW - zbw - 4;
+				int zby = chatpreviews$cardY + 4;
+				if (mx >= zbx && mx < zbx + zbw && my >= zby && my < zby + zbh && st.media != null && st.media.ready()) {
+					chatpreviews$zoomed = true;
+					return true;
+				}
 				if (st.platform.isVideo || st.platform.isAudio) {
-					this.callback.accept(true);
+					if (st.media != null && st.media.ready()) {
+						int footerH = (st.title.isEmpty() && st.author.isEmpty()) ? 0 : 22;
+						int mediaH = chatpreviews$cardH - footerH;
+						int pW = 36, pH = 24;
+						int pX = chatpreviews$cardX + (chatpreviews$cardW - pW) / 2;
+						int pY = chatpreviews$cardY + (mediaH - pH) / 2;
+						if (mx >= pX && mx < pX + pW && my >= pY && my < pY + pH) {
+							this.callback.accept(true);
+						} else {
+							chatpreviews$zoomed = true;
+						}
+					} else {
+						this.callback.accept(true);
+					}
 				} else if (st.media != null && st.media.ready()) {
 					chatpreviews$zoomed = true;
 				}

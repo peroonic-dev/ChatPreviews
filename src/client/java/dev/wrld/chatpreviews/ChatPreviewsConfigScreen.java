@@ -1,5 +1,6 @@
 package dev.wrld.chatpreviews;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -171,7 +172,7 @@ public final class ChatPreviewsConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event.button() != 0) return super.mouseClicked(event, doubled);
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubled);
 		double mx = event.x(), my = event.y();
 		int[] b = bounds();
 		int px = b[0], py = b[1], pw = b[2], ph = b[3];
