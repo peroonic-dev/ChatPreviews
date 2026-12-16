@@ -168,10 +168,13 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 			int accent = 0xFF000000 | (cp$lightbox.platform.accent & 0xFFFFFF);
 			g.fill(dx - 4, dy - 4, dx + dw + 4, dy + dh + 26, 0xF514141C);
 			g.outline(dx - 4, dy - 4, dw + 8, dh + 30, accent);
+			Identifier liveTex = ChromiumPlayer.currentTexture(cp$lightbox.url);
 			if (cp$lightbox.platform.isAudio) {
 				int discSize = Math.max(64, Math.min(dw - 20, dh - 16));
 				boolean discHov = mx >= dx && mx < dx + dw && my >= dy && my < dy + dh;
 				VinylRenderer.draw(g, this.font, cp$lightbox, tex, dx + dw / 2, dy + dh / 2, discSize, discHov);
+			} else if (liveTex != null) {
+				g.blit(RenderPipelines.GUI_TEXTURED, liveTex, dx, dy, 0f, 0f, dw, dh, dw, dh);
 			} else if (tex != null) {
 				g.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, 0f, 0f, dw, dh, dw, dh);
 				if (cp$lightbox.platform.isVideo) {

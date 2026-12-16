@@ -98,9 +98,12 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 
 		GifDecoder.DecodedMedia dm = st.media;
 		Identifier tex = dm != null && dm.ready() ? dm.currentTexture(false) : null;
+		Identifier liveTex = ChromiumPlayer.currentTexture(st.url);
 		if (st.platform.isAudio) {
 			int discSize = Math.max(48, Math.min(pw - 24, mediaH - 12));
 			VinylRenderer.draw(g, this.font, st, tex, x + pw / 2, y + mediaH / 2, discSize, hover && !chatpreviews$zoomed);
+		} else if (liveTex != null) {
+			g.blit(RenderPipelines.GUI_TEXTURED, liveTex, x, y, 0f, 0f, pw, mediaH, pw, mediaH);
 		} else if (tex != null) {
 			double scale = Math.min((double) pw / dm.width, (double) mediaH / dm.height);
 			int dw = Math.max(1, (int) Math.round(dm.width * scale));
@@ -162,20 +165,23 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 			g.text(this.font, cut, x + 6, fy + 7, 0xFFF2F2F6);
 		}
 
-		if (chatpreviews$zoomed && tex != null) {
+		if (chatpreviews$zoomed && (tex != null || liveTex != null)) {
 			g.fill(0, 0, this.width, this.height, 0xD8000000);
 			int maxW = this.width - 48;
 			int maxH = this.height - 76;
-			double scale = Math.min((double) maxW / dm.width, (double) maxH / dm.height);
-			int dw = Math.max(120, (int) Math.round(dm.width * scale));
-			int dh = Math.max(80, (int) Math.round(dm.height * scale));
+			int srcW = liveTex != null ? ChromiumPlayer.VIEW_W : dm.width;
+			int srcH = liveTex != null ? ChromiumPlayer.VIEW_H : dm.height;
+			double scale = Math.min((double) maxW / srcW, (double) maxH / srcH);
+			int dw = Math.max(120, (int) Math.round(srcW * scale));
+			int dh = Math.max(80, (int) Math.round(srcH * scale));
 			int dx = (this.width - dw) / 2;
 			int dy = (this.height - dh) / 2 - 10;
 			int accent = 0xFF000000 | (st.platform.accent & 0xFFFFFF);
 			g.fill(dx - 3, dy - 3, dx + dw + 3, dy + dh + 26, 0xFF101016);
 			g.outline(dx - 3, dy - 3, dw + 6, dh + 29, accent);
-			g.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, 0f, 0f, dw, dh, dw, dh);
-			if (st.platform.isVideo || st.platform.isAudio) {
+			Identifier shown = liveTex != null ? liveTex : tex;
+			g.blit(RenderPipelines.GUI_TEXTURED, shown, dx, dy, 0f, 0f, dw, dh, dw, dh);
+			if (liveTex == null && (st.platform.isVideo || st.platform.isAudio)) {
 				int pW = 46, pH = 30;
 				int pX = dx + (dw - pW) / 2, pY = dy + (dh - pH) / 2;
 				boolean pHov = mx >= pX && mx < pX + pW && my >= pY && my < pY + pH;
@@ -189,7 +195,7 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 			boolean obHov = mx >= obx && mx < obx + obw && my >= oby && my < oby + obh;
 			g.fill(obx, oby, obx + obw, oby + obh, obHov ? accent : 0xFF282838);
 			g.outline(obx, oby, obw, obh, accent);
-			g.centeredText(this.font, "▶ Watch in Browser", obx + obw / 2, oby + 4, 0xFFFFFFFF);
+			g.centeredText(this.font, ChromiumPlayer.isPlaying(st.url) ? "❚❚ Stop" : "▶ Play In-Game", obx + obw / 2, oby + 4, 0xFFFFFFFF);
 			g.centeredText(this.font, "Click outside or press ESC to close", this.width / 2, dy + dh + 32, 0xFFCCCCCC);
 		}
 	}
