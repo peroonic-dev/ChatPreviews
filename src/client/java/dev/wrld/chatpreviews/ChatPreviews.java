@@ -223,7 +223,8 @@ public final class ChatPreviews {
 			String thumbUrl = null;
 			switch (st.platform) {
 				case YOUTUBE, YT_MUSIC -> {
-					JsonObject oe = fetchJson("https://www.youtube.com/oembed?format=json&url=" + enc(url));
+					String oeUrl = url.replaceFirst("(?i)://music\\.youtube\\.com/", "://www.youtube.com/");
+					JsonObject oe = fetchJson("https://www.youtube.com/oembed?format=json&url=" + enc(oeUrl));
 					if (oe != null) {
 						st.title = str(oe, "title");
 						st.author = str(oe, "author_name");
