@@ -3,7 +3,9 @@ package dev.wrld.chatpreviews.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.wrld.chatpreviews.ChatPreviews;
 import dev.wrld.chatpreviews.ChatPreviewsConfig;
+import dev.wrld.chatpreviews.ChromiumPlayer;
 import dev.wrld.chatpreviews.GifDecoder;
+import dev.wrld.chatpreviews.VinylRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -96,7 +98,10 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 
 		GifDecoder.DecodedMedia dm = st.media;
 		Identifier tex = dm != null && dm.ready() ? dm.currentTexture(false) : null;
-		if (tex != null) {
+		if (st.platform.isAudio) {
+			int discSize = Math.max(48, Math.min(pw - 24, mediaH - 12));
+			VinylRenderer.draw(g, this.font, st, tex, x + pw / 2, y + mediaH / 2, discSize, hover && !chatpreviews$zoomed);
+		} else if (tex != null) {
 			double scale = Math.min((double) pw / dm.width, (double) mediaH / dm.height);
 			int dw = Math.max(1, (int) Math.round(dm.width * scale));
 			int dh = Math.max(1, (int) Math.round(dm.height * scale));
@@ -124,18 +129,19 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 		g.outline(zbx, zby, zbw, zbh, 0xCC000000 | (st.platform.accent & 0xFFFFFF));
 		g.centeredText(this.font, "⛶", zbx + zbw / 2, zby + 3, 0xFFFFFFFF);
 
-		// Always-visible YouTube-style Play button for video/audio, or hover zoom badge for images
-		if (!chatpreviews$zoomed && (st.platform.isVideo || st.platform.isAudio)) {
+		// Always-visible YouTube-style Play button for video (audio uses spinning VinylRenderer above)
+		if (!chatpreviews$zoomed && st.platform.isVideo) {
 			int pW = 36, pH = 24;
 			int pX = x + (pw - pW) / 2;
 			int pY = y + (mediaH - pH) / 2;
 			boolean pHov = mx >= pX && mx < pX + pW && my >= pY && my < pY + pH;
+			boolean playing = ChromiumPlayer.isPlaying(st.url);
 			int playBg = pHov ? 0xFFFF1F1F : (hover ? 0xEECC1818 : 0xD8CC1818);
 			if (hover) g.fill(x, y, x + pw, y + mediaH, 0x33000000);
 			g.fill(pX, pY, pX + pW, pY + pH, playBg);
 			g.outline(pX, pY, pW, pH, pHov ? 0xFFFFFFFF : 0xAAFFFFFF);
-			g.centeredText(this.font, "▶", pX + pW / 2 + 1, pY + 8, 0xFFFFFFFF);
-		} else if (hover && !chatpreviews$zoomed) {
+			g.centeredText(this.font, playing ? "❚❚" : "▶", pX + pW / 2 + (playing ? 0 : 1), pY + 8, 0xFFFFFFFF);
+		} else if (!st.platform.isAudio && hover && !chatpreviews$zoomed) {
 			g.fill(x, y, x + pw, y + mediaH, 0x44000000);
 			String icon = "⊕ Zoom";
 			int iw = this.font.width(icon) + 14;
@@ -205,7 +211,7 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 				boolean hitOpen = (mx >= obx && mx < obx + obw && my >= oby && my < oby + obh)
 					|| ((st.platform.isVideo || st.platform.isAudio) && mx >= pX && mx < pX + pW && my >= pY && my < pY + pH);
 				if (hitOpen) {
-					this.callback.accept(true);
+					ChromiumPlayer.toggle(st.platform, st.url);
 					return true;
 				}
 				chatpreviews$zoomed = false;
@@ -220,20 +226,20 @@ public abstract class ConfirmLinkPreviewMixin extends ConfirmScreen {
 					chatpreviews$zoomed = true;
 					return true;
 				}
-				if (st.platform.isVideo || st.platform.isAudio) {
-					if (st.media != null && st.media.ready()) {
-						int footerH = (st.title.isEmpty() && st.author.isEmpty()) ? 0 : 22;
-						int mediaH = chatpreviews$cardH - footerH;
-						int pW = 36, pH = 24;
-						int pX = chatpreviews$cardX + (chatpreviews$cardW - pW) / 2;
-						int pY = chatpreviews$cardY + (mediaH - pH) / 2;
-						if (mx >= pX && mx < pX + pW && my >= pY && my < pY + pH) {
-							this.callback.accept(true);
-						} else {
-							chatpreviews$zoomed = true;
-						}
+				if (st.platform.isAudio) {
+					ChromiumPlayer.toggle(st.platform, st.url);
+				} else if (st.platform.isVideo) {
+					int footerH = (st.title.isEmpty() && st.author.isEmpty()) ? 0 : 22;
+					int mediaH = chatpreviews$cardH - footerH;
+					int pW = 36, pH = 24;
+					int pX = chatpreviews$cardX + (chatpreviews$cardW - pW) / 2;
+					int pY = chatpreviews$cardY + (mediaH - pH) / 2;
+					if (mx >= pX && mx < pX + pW && my >= pY && my < pY + pH) {
+						ChromiumPlayer.toggle(st.platform, st.url);
+					} else if (st.media != null && st.media.ready()) {
+						chatpreviews$zoomed = true;
 					} else {
-						this.callback.accept(true);
+						ChromiumPlayer.toggle(st.platform, st.url);
 					}
 				} else if (st.media != null && st.media.ready()) {
 					chatpreviews$zoomed = true;

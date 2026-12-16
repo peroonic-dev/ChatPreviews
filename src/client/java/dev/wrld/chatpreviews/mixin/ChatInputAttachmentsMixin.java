@@ -3,7 +3,9 @@ package dev.wrld.chatpreviews.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.wrld.chatpreviews.ChatPreviews;
 import dev.wrld.chatpreviews.ChatPreviewsConfig;
+import dev.wrld.chatpreviews.ChromiumPlayer;
 import dev.wrld.chatpreviews.GifDecoder;
+import dev.wrld.chatpreviews.VinylRenderer;
 import java.awt.Desktop;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -166,20 +168,34 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 			int accent = 0xFF000000 | (cp$lightbox.platform.accent & 0xFFFFFF);
 			g.fill(dx - 4, dy - 4, dx + dw + 4, dy + dh + 26, 0xF514141C);
 			g.outline(dx - 4, dy - 4, dw + 8, dh + 30, accent);
-			if (tex != null) {
+			if (cp$lightbox.platform.isAudio) {
+				int discSize = Math.max(64, Math.min(dw - 20, dh - 16));
+				boolean discHov = mx >= dx && mx < dx + dw && my >= dy && my < dy + dh;
+				VinylRenderer.draw(g, this.font, cp$lightbox, tex, dx + dw / 2, dy + dh / 2, discSize, discHov);
+			} else if (tex != null) {
 				g.blit(RenderPipelines.GUI_TEXTURED, tex, dx, dy, 0f, 0f, dw, dh, dw, dh);
+				if (cp$lightbox.platform.isVideo) {
+					int pW = 46, pH = 30, pX = dx + (dw - pW) / 2, pY = dy + (dh - pH) / 2;
+					boolean pHov = mx >= pX && mx < pX + pW && my >= pY && my < pY + pH;
+					boolean playing = ChromiumPlayer.isPlaying(cp$lightbox.url);
+					g.fill(pX, pY, pX + pW, pY + pH, pHov ? 0xFFFF1F1F : 0xDDCC1818);
+					g.outline(pX, pY, pW, pH, 0xFFFFFFFF);
+					g.centeredText(this.font, playing ? "❚❚" : "▶", pX + pW / 2 + (playing ? 0 : 1), pY + 11, 0xFFFFFFFF);
+				}
 			} else {
 				g.centeredText(this.font, cp$lightbox.loading ? "Loading preview..." : cp$lightbox.platform.label, this.width / 2, dy + dh / 2 - 4, 0xFFCCCCCC);
 			}
 			String cap = cp$lightbox.title.isEmpty() ? cp$lightboxUrl : cp$lightbox.title;
 			g.text(this.font, this.font.plainSubstrByWidth(cap, dw - 96), dx + 4, dy + dh + 9, 0xFFF2F2F8);
 
-			// "Open" Knopf unten rechts im Lightbox-Rahmen
+			// Play / Open button bottom right inside Lightbox
 			int bx = dx + dw - 86, by = dy + dh + 5, bw = 82, bh = 16;
 			boolean bhov = mx >= bx && mx < bx + bw && my >= by && my < by + bh;
 			g.fill(bx, by, bx + bw, by + bh, bhov ? accent : 0xFF282838);
 			g.outline(bx, by, bw, bh, accent);
-			g.centeredText(this.font, "Open in Browser", bx + bw / 2, by + 4, 0xFFFFFFFF);
+			boolean isMedia = cp$lightbox.platform.isVideo || cp$lightbox.platform.isAudio;
+			String btnLbl = isMedia ? (ChromiumPlayer.isPlaying(cp$lightbox.url) ? "❚❚ Stop" : "▶ Play") : "Open Link";
+			g.centeredText(this.font, btnLbl, bx + bw / 2, by + 4, 0xFFFFFFFF);
 			g.centeredText(this.font, "Click outside or press ESC to close", this.width / 2, dy + dh + 32, 0xFF9999AA);
 		}
 	}
@@ -200,7 +216,15 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 			}
 			int dx = (this.width - dw) / 2, dy = (this.height - dh) / 2 - 10;
 			int bx = dx + dw - 86, by = dy + dh + 5, bw = 82, bh = 16;
-			if (mx >= bx && mx < bx + bw && my >= by && my < by + bh && cp$lightboxUrl != null) {
+			boolean hitBtn = mx >= bx && mx < bx + bw && my >= by && my < by + bh;
+			boolean hitMedia = (cp$lightbox.platform.isVideo || cp$lightbox.platform.isAudio)
+				&& mx >= dx && mx < dx + dw && my >= dy && my < dy + dh;
+			if ((hitBtn || hitMedia) && cp$lightboxUrl != null) {
+				if (cp$lightbox.platform.isVideo || cp$lightbox.platform.isAudio) {
+					ChromiumPlayer.toggle(cp$lightbox.platform, cp$lightboxUrl);
+					cir.setReturnValue(true);
+					return;
+				}
 				try {
 					if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
 						Desktop.getDesktop().browse(URI.create(cp$lightboxUrl));

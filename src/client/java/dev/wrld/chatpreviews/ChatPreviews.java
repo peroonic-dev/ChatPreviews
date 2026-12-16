@@ -75,14 +75,14 @@ public final class ChatPreviews {
 	private static final Pattern GIPHY_ID = Pattern.compile(
 		"(?i)(?:giphy\\.com/(?:gifs|media|embed)/(?:[A-Za-z0-9-]+-)?|i\\.giphy\\.com/media/)([A-Za-z0-9]+)");
 
-	private static final ExecutorService POOL = Executors.newFixedThreadPool(2, r -> {
+	private static final ExecutorService POOL = Executors.newFixedThreadPool(8, r -> {
 		Thread t = new Thread(r, "wrld-chat-previews");
 		t.setDaemon(true);
 		return t;
 	});
 	private static final HttpClient HTTP = HttpClient.newBuilder()
 		.followRedirects(HttpClient.Redirect.NORMAL)
-		.connectTimeout(Duration.ofSeconds(5))
+		.connectTimeout(Duration.ofSeconds(3))
 		.build();
 	private static final Map<String, PreviewState> STATES = java.util.Collections.synchronizedMap(
 		new java.util.LinkedHashMap<>(48, 0.75f, true) {
@@ -131,12 +131,16 @@ public final class ChatPreviews {
 		if (host.equals("tenor.com") || host.equals("www.tenor.com") || host.equals("media.tenor.com") || host.equals("c.tenor.com")) {
 			return ChatPreviewsConfig.get().giphyTenor ? Platform.TENOR : null;
 		}
-		if (host.equals("imgur.com") || host.equals("www.imgur.com") || host.equals("i.imgur.com")) {
+		if (host.equals("imgur.com") || host.equals("www.imgur.com") || host.equals("i.imgur.com") || host.equals("m.imgur.com")) {
 			return ChatPreviewsConfig.get().images ? Platform.IMGUR : null;
 		}
 		boolean trustedImageHost = host.equals("cdn.discordapp.com") || host.equals("media.discordapp.net")
-			|| host.equals("i.ytimg.com") || host.equals("i.scdn.co");
-		if (trustedImageHost && (path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".gif"))) {
+			|| host.equals("i.ytimg.com") || host.equals("i.scdn.co")
+			|| host.equals("i.redd.it") || host.equals("preview.redd.it")
+			|| host.equals("i.gyazo.com") || host.equals("i.postimg.cc")
+			|| host.equals("files.catbox.moe") || host.equals("pbs.twimg.com");
+		boolean imageExt = path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".gif") || path.endsWith(".webp");
+		if ((trustedImageHost && imageExt) || imageExt) {
 			return ChatPreviewsConfig.get().images ? Platform.IMAGE : null;
 		}
 		return null;
@@ -313,13 +317,32 @@ public final class ChatPreviews {
 				}
 				case IMGUR -> {
 					String lower = url.toLowerCase(Locale.ROOT);
-					if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".gif")) {
+					if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".gif") || lower.endsWith(".webp")) {
 						thumbUrl = url;
 					} else {
 						JsonObject oe = fetchJson("https://api.imgur.com/oembed.json?url=" + enc(url));
 						if (oe != null) {
 							st.title = str(oe, "title");
 							thumbUrl = str(oe, "thumbnail_url");
+						}
+						if (thumbUrl == null || thumbUrl.isEmpty()) {
+							String html = fetchHtml(url);
+							if (html != null) {
+								Matcher og = Pattern.compile("(?i)property=[\"']og:image[\"'][^>]*content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"'][^>]*property=[\"']og:image[\"']").matcher(html);
+								if (og.find()) {
+									thumbUrl = og.group(1) != null ? og.group(1) : og.group(2);
+								}
+								Matcher ot = Pattern.compile("(?i)property=[\"']og:title[\"'][^>]*content=[\"']([^\"']+)[\"']").matcher(html);
+								if (st.title.isEmpty() && ot.find()) {
+									st.title = ot.group(1);
+								}
+							}
+						}
+						if (thumbUrl == null || thumbUrl.isEmpty()) {
+							Matcher idm = Pattern.compile("(?i)imgur\\.com/(?:a/|gallery/)?([A-Za-z0-9]{5,12})").matcher(url);
+							if (idm.find()) {
+								thumbUrl = "https://i.imgur.com/" + idm.group(1) + ".jpg";
+							}
 						}
 					}
 				}
@@ -352,13 +375,25 @@ public final class ChatPreviews {
 	static byte[] fetchBytes(String url, int maxBytes) {
 		try {
 			HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-				.timeout(Duration.ofSeconds(7))
-				.header("User-Agent", "ChatPreviews/1.0")
+				.timeout(Duration.ofSeconds(5))
+				.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36")
 				.GET().build();
 			HttpResponse<byte[]> res = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
 			if (res.statusCode() >= 200 && res.statusCode() < 300 && res.body() != null && res.body().length <= maxBytes) {
 				return res.body();
 			}
+		} catch (Throwable ignored) {}
+		return null;
+	}
+
+	static String fetchHtml(String url) {
+		try {
+			HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+				.timeout(Duration.ofSeconds(4))
+				.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36")
+				.GET().build();
+			HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+			if (res.statusCode() >= 200 && res.statusCode() < 300) return res.body();
 		} catch (Throwable ignored) {}
 		return null;
 	}
