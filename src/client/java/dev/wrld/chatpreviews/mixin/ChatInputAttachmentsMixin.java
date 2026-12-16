@@ -258,17 +258,16 @@ public abstract class ChatInputAttachmentsMixin extends Screen {
 		}
 	}
 
-	@Override
-	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+	@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
+	private void cp$onScroll(double mx, double my, double sx, double sy, CallbackInfoReturnable<Boolean> cir) {
 		if (!cp$urls.isEmpty() && cp$lightbox == null) {
 			int[] sr = cp$stripRect();
 			if (mx >= sr[0] && mx < sr[0] + sr[2] && my >= sr[1] && my < sr[1] + sr[3]) {
 				int totalW = cp$urls.size() * (CARD_W + CARD_GAP) - CARD_GAP;
 				int maxScroll = Math.max(0, totalW - (sr[2] - 8));
 				cp$scrollX = Math.max(0, Math.min(maxScroll, cp$scrollX - (int) (Math.signum(sy) * 48)));
-				return true;
+				cir.setReturnValue(true);
 			}
 		}
-		return super.mouseScrolled(mx, my, sx, sy);
 	}
 }
