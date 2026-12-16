@@ -9,7 +9,7 @@
 	"contact": {
 		"homepage": "https://wrldclient.roonicstudios.de"
 	},
-	"license": "MIT",
+	"license": "All-Rights-Reserved",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["dev.wrld.chatpreviews.ChatPreviewsMod"],
